@@ -21,6 +21,11 @@ export type PublicData = {
   skills: { id: string; name: string; group: string }[];
   projects: { id: string; title: string; summary: string; projectUrl: string | null }[];
   certifications: { id: string; name: string; issuer: string; issueDate: string | null; verificationUrl: string | null }[];
+  services: { id: string; title: string; description: string | null; startingPrice: string | null; ctaLabel: string | null; ctaUrl: string | null }[];
+  testimonials: { id: string; clientName: string; clientRole: string | null; company: string | null; quote: string }[];
+  publications: { id: string; title: string; venue: string | null; publishedOn: string | null; url: string | null }[];
+  awards: { id: string; title: string; issuer: string | null; awardedOn: string | null }[];
+  socialLinks: { id: string; platform: string; url: string }[];
 };
 
 // Only http, https and mailto links are rendered. Anything else (javascript:, data:) is dropped.
@@ -41,6 +46,9 @@ export function toPublicData(username: string, snapshot: Record<string, unknown>
   const sections = (snapshot.sections as { type: string; enabled: boolean }[] | undefined) ?? [];
   const list = <T,>(key: string): T[] => (snapshot[key] as T[] | undefined) ?? [];
   const blogPosts = list<{ slug: string }>("blogPosts");
+  // Rows come from the snapshot in database order, so sort them by the owner's order.
+  const sorted = <T,>(key: string): T[] =>
+    [...list<T & { sortOrder?: number }>(key)].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
   return {
     username,
@@ -53,6 +61,11 @@ export function toPublicData(username: string, snapshot: Record<string, unknown>
     skills: list("skills"),
     projects: list("projects"),
     certifications: list("certifications"),
+    services: sorted<PublicData["services"][number]>("services"),
+    testimonials: sorted<PublicData["testimonials"][number]>("testimonials"),
+    publications: sorted<PublicData["publications"][number]>("publications"),
+    awards: sorted<PublicData["awards"][number]>("awards"),
+    socialLinks: sorted<PublicData["socialLinks"][number]>("socialLinks"),
   };
 }
 
