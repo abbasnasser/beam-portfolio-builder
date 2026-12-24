@@ -32,6 +32,11 @@ export default async function PortfolioOverviewPage({ params }: { params: Promis
           <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/domain`}>Domain</Link>
           <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/template`}>Template</Link>
         </div>
+        <div className="flex flex-wrap gap-4 text-sm">
+          {(["experience", "education", "skills", "projects", "certifications"] as const).map((kind) => (
+            <Link key={kind} className="underline" href={`/dashboard/portfolios/${portfolio.id}/content/${kind}`}>{kind}</Link>
+          ))}
+        </div>
       </div>
 
       <section className="space-y-3">
