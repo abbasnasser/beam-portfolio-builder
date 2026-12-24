@@ -14,7 +14,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ portf
   const current = portfolio.templateId ?? DEFAULT_TEMPLATE_ID;
 
   const options = await Promise.all(
-    TEMPLATES.map(async (template) => ({ ...template, available: await canUseTemplate(portfolio.id, template.id) })),
+    TEMPLATES.map(async (template) => ({ ...template, available: await canUseTemplate(portfolio.ownerId, template.id) })),
   );
 
   return (

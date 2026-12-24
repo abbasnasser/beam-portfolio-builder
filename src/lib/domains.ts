@@ -1,6 +1,8 @@
 import "server-only";
 import { resolveTxt } from "node:dns/promises";
 import { prisma } from "@/lib/db";
+import { getCurrentPlan } from "@/lib/entitlements";
+import { planAllowsFeature, planLimits } from "@/lib/plans";
 
 const HOST_PATTERN = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
 
@@ -40,11 +42,15 @@ export async function txtRecordMatches(hostname: string, token: string): Promise
   }
 }
 
-// Used by Proxy. Only verified domains route to a site.
+// Used by Proxy. Only verified domains route to a site, and only while the owner's
+// plan allows custom domains. Otherwise the host gets a 404 and the free subdomain still works.
 export async function findVerifiedDomainUsername(host: string): Promise<string | null> {
   const domain = await prisma.customDomain.findFirst({
     where: { hostname: host, verifiedAt: { not: null } },
-    select: { portfolio: { select: { username: true } } },
+    select: { portfolio: { select: { username: true, ownerId: true } } },
   });
-  return domain?.portfolio.username ?? null;
+  if (!domain) return null;
+  const plan = await getCurrentPlan(domain.portfolio.ownerId);
+  if (!planAllowsFeature(planLimits(plan), "CUSTOM_DOMAIN")) return null;
+  return domain.portfolio.username;
 }

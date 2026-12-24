@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { issueResetLink, setUserExpiry, setUserStatus } from "@/lib/actions/admin-users";
+import { issueResetLink, revokeEntitlement, setUserExpiry, setUserStatus } from "@/lib/actions/admin-users";
+import { getActiveGrant, getCurrentPlan } from "@/lib/entitlements";
+import { planLimits } from "@/lib/plans";
 import { LinkForm } from "@/components/admin/link-form";
+import { PlanGrantForm } from "@/components/admin/plan-grant-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +32,8 @@ export default async function UserDetailPage({ params }: { params: Promise<{ use
     orderBy: { createdAt: "desc" },
     take: 20,
   });
+  const [plan, grant] = await Promise.all([getCurrentPlan(user.id), getActiveGrant(user.id)]);
+  const limits = planLimits(plan);
   const isSuspended = user.status === "SUSPENDED";
   const expiryValue = user.expiresAt ? user.expiresAt.toISOString().slice(0, 10) : "";
 
@@ -58,6 +63,35 @@ export default async function UserDetailPage({ params }: { params: Promise<{ use
           <Button type="submit" variant="outline">Save expiry</Button>
         </form>
         <p className="text-xs text-neutral-500">Leave the date empty for no expiry.</p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-medium">Plan</h2>
+        <p className="text-sm text-neutral-700">
+          Current plan: <span className="font-medium">{plan.toLowerCase()}</span>
+          {grant ? (
+            <span className="text-neutral-500">
+              {" "}· granted {grant.startsAt.toISOString().slice(0, 10)}
+              {grant.expiresAt ? ` · ends ${grant.expiresAt.toISOString().slice(0, 10)}` : " · no end date"}
+            </span>
+          ) : (
+            <span className="text-neutral-500"> · no active grant</span>
+          )}
+        </p>
+        <p className="text-xs text-neutral-500">
+          Limits: {limits.maxPortfolios} portfolio(s), {limits.maxCustomDomains} custom domain(s) per portfolio,
+          blog {limits.blog ? "on" : "off"}, CV {limits.cvGenerator ? "on" : "off"}, QR {limits.qrCode ? "on" : "off"},
+          paid templates {limits.paidTemplates ? "on" : "off"}.
+        </p>
+        <PlanGrantForm userId={user.id} />
+        {grant ? (
+          <form action={revokeEntitlement.bind(null, user.id)}>
+            <Button type="submit" variant="outline">Revoke current grant</Button>
+          </form>
+        ) : null}
+        <p className="text-xs text-neutral-500">
+          Revoking ends the grant that is in effect. Content is kept, and an older active grant applies again if there is one.
+        </p>
       </section>
 
       <section className="space-y-3">

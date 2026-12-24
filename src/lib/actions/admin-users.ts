@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { requirePlatformAdmin } from "@/lib/admin";
 import { recordAudit } from "@/lib/audit";
 import { createInviteLink, revokeOpenInvites } from "@/lib/invites";
+import { getActiveGrant, getCurrentPlan } from "@/lib/entitlements";
 
 type LinkState = { error?: string; link?: string };
 
@@ -119,4 +120,88 @@ export async function setUserExpiry(userId: string, formData: FormData) {
   });
 
   revalidatePath(`/admin/users/${user.id}`);
+}
+
+// Admins grant PRO or BUSINESS by hand. FREE needs no grant: it applies when no grant is active.
+const GRANTABLE_PLANS = ["PRO", "BUSINESS"] as const;
+
+export async function grantEntitlement(
+  userId: string,
+  _previous: { error?: string },
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const admin = await requirePlatformAdmin();
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+  if (!user) return { error: "User not found." };
+
+  const plan = formData.get("plan");
+  if (typeof plan !== "string" || !(GRANTABLE_PLANS as readonly string[]).includes(plan)) {
+    return { error: "Choose a plan." };
+  }
+
+  const expiresAt = parseOptionalDate(formData.get("expiresAt"));
+  if (expiresAt === "invalid") return { error: "The end date is not valid." };
+  const now = new Date();
+  if (expiresAt && expiresAt.getTime() <= now.getTime()) return { error: "The end date must be in the future." };
+
+  const before = await getCurrentPlan(user.id, now);
+  const grant = await prisma.entitlement.create({
+    data: {
+      userId: user.id,
+      plan: plan as (typeof GRANTABLE_PLANS)[number],
+      source: "ADMIN_GRANT",
+      startsAt: now,
+      expiresAt,
+      createdBy: admin.id,
+    },
+  });
+  const after = await getCurrentPlan(user.id, now);
+
+  await recordAudit({
+    actorId: admin.id,
+    action: "ENTITLEMENT_GRANTED",
+    entityType: "User",
+    entityId: user.id,
+    metadata: {
+      entitlementId: grant.id,
+      grantedPlan: plan,
+      before,
+      after,
+      expiresAt: expiresAt ? expiresAt.toISOString() : null,
+    },
+  });
+
+  revalidatePath(`/admin/users/${user.id}`);
+  return {};
+}
+
+// Revokes the grant that currently decides the plan. An older active grant applies again, if there is one.
+export async function revokeEntitlement(userId: string) {
+  const admin = await requirePlatformAdmin();
+  const now = new Date();
+  const active = await getActiveGrant(userId, now);
+  if (!active) return;
+
+  const before = await getCurrentPlan(userId, now);
+  const result = await prisma.entitlement.updateMany({
+    where: { id: active.id, revokedAt: null },
+    data: { revokedAt: now },
+  });
+  if (result.count !== 1) return;
+  const after = await getCurrentPlan(userId, now);
+
+  await recordAudit({
+    actorId: admin.id,
+    action: "ENTITLEMENT_REVOKED",
+    entityType: "User",
+    entityId: userId,
+    metadata: {
+      entitlementId: active.id,
+      revokedPlan: active.plan,
+      before,
+      after,
+    },
+  });
+
+  revalidatePath(`/admin/users/${userId}`);
 }

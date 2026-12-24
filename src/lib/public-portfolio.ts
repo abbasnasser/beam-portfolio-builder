@@ -1,5 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { getCurrentPlan } from "@/lib/entitlements";
+import { planLimits } from "@/lib/plans";
 
 // Reads only the live snapshot. Drafts are never served publicly. A portfolio
 // is visible only when it's published and its owner's account is still active.
@@ -8,6 +10,7 @@ export async function getPublicPortfolio(username: string) {
     where: { username },
     select: {
       status: true,
+      ownerId: true,
       owner: { select: { status: true, expiresAt: true } },
       activePublication: { select: { snapshot: true } },
     },
@@ -18,7 +21,12 @@ export async function getPublicPortfolio(username: string) {
   if (owner.status !== "ACTIVE") return null;
   if (owner.expiresAt && owner.expiresAt.getTime() <= Date.now()) return null;
 
-  return portfolio.activePublication.snapshot as Record<string, unknown>;
+  // The snapshot is frozen at publish time, so the blog switch is checked against the owner's plan now.
+  // Posts stay in the snapshot. If the plan lapses, the blog is hidden until it is restored.
+  const snapshot = portfolio.activePublication.snapshot as Record<string, unknown>;
+  const plan = await getCurrentPlan(portfolio.ownerId);
+  const result: Record<string, unknown> = { ...snapshot, blogEnabled: snapshot.blogEnabled === true && planLimits(plan).blog };
+  return result;
 }
 
 // Cheap existence check for Proxy, which must answer 404 before the page streams.
@@ -44,12 +52,13 @@ export async function isBlogRoutePubliclyAvailable(username: string, slug: strin
   if (!(await isPubliclyVisible(username))) return false;
   const portfolio = await prisma.portfolio.findUnique({
     where: { username },
-    select: { activePublication: { select: { snapshot: true } } },
+    select: { ownerId: true, activePublication: { select: { snapshot: true } } },
   });
   const snapshot = portfolio?.activePublication?.snapshot as
     | { blogEnabled?: boolean; blogPosts?: { slug: string }[] }
     | undefined;
   if (!snapshot || snapshot.blogEnabled !== true) return false;
+  if (!portfolio || !planLimits(await getCurrentPlan(portfolio.ownerId)).blog) return false;
   if (slug === null) return true;
   return (snapshot.blogPosts ?? []).some((post) => post.slug === slug);
 }

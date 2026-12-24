@@ -7,8 +7,8 @@ import { requireOwnedPortfolio } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { requireFeature } from "@/lib/features";
 import { checkCustomHostname, txtRecordMatches } from "@/lib/domains";
-
-const MAX_DOMAINS_PER_PORTFOLIO = 5;
+import { getCurrentPlan } from "@/lib/entitlements";
+import { planLimits } from "@/lib/plans";
 
 export async function addDomain(portfolioId: string, _previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const { user, portfolio } = await requireOwnedPortfolio(portfolioId);
@@ -17,8 +17,10 @@ export async function addDomain(portfolioId: string, _previous: { error?: string
   const checked = checkCustomHostname(String(formData.get("hostname") ?? ""));
   if (!checked.hostname) return { error: checked.error };
 
+  // The limit comes from the owner's plan, per portfolio.
+  const limit = planLimits(await getCurrentPlan(portfolio.ownerId)).maxCustomDomains;
   const count = await prisma.customDomain.count({ where: { portfolioId: portfolio.id } });
-  if (count >= MAX_DOMAINS_PER_PORTFOLIO) return { error: `You can add up to ${MAX_DOMAINS_PER_PORTFOLIO} domains.` };
+  if (count >= limit) return { error: `Your plan allows up to ${limit} custom domain${limit === 1 ? "" : "s"} per portfolio.` };
 
   const taken = await prisma.customDomain.findUnique({ where: { hostname: checked.hostname }, select: { id: true } });
   if (taken) return { error: "This domain is already in use." };
