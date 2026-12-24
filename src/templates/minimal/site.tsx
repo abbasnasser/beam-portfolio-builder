@@ -21,6 +21,12 @@ export function MinimalSite({ data, base }: { data: PublicData; base: string }) 
           {ctaHref && profile.primaryCtaLabel ? (
             <a className="underline" href={ctaHref}>{profile.primaryCtaLabel}</a>
           ) : null}
+          {on.has("CONTACT")
+            ? data.socialLinks.map((link) => {
+                const href = safeHref(link.url);
+                return href ? <a key={link.id} className="underline" href={href}>{link.platform}</a> : null;
+              })
+            : null}
         </nav>
       </header>
 
@@ -86,6 +92,70 @@ export function MinimalSite({ data, base }: { data: PublicData; base: string }) 
               <p key={item.id}>
                 {item.name} · {item.issuer}
                 {href ? <> · <a className="underline" href={href}>Verify</a></> : null}
+              </p>
+            );
+          })}
+        </Section>
+      ) : null}
+
+      {on.has("SERVICES") && data.services.length > 0 ? (
+        <Section title="Services">
+          {data.services.map((item) => {
+            const href = safeHref(item.ctaUrl);
+            return (
+              <div key={item.id} className="space-y-1">
+                <p className="font-medium">
+                  {item.title}{item.startingPrice ? ` · ${item.startingPrice}` : ""}
+                </p>
+                {item.description ? <p className="whitespace-pre-line">{item.description}</p> : null}
+                {href && item.ctaLabel ? <a className="text-sm underline" href={href}>{item.ctaLabel}</a> : null}
+              </div>
+            );
+          })}
+        </Section>
+      ) : null}
+
+      {on.has("TESTIMONIALS") && data.testimonials.length > 0 ? (
+        <Section title="Testimonials">
+          {data.testimonials.map((item) => (
+            <figure key={item.id} className="space-y-1">
+              <blockquote className="whitespace-pre-line">&ldquo;{item.quote}&rdquo;</blockquote>
+              <figcaption className="text-sm text-neutral-500">
+                {[item.clientName, item.clientRole, item.company].filter(Boolean).join(" · ")}
+              </figcaption>
+            </figure>
+          ))}
+        </Section>
+      ) : null}
+
+      {on.has("PUBLICATIONS") && data.publications.length > 0 ? (
+        <Section title="Publications">
+          {data.publications.map((item) => {
+            const href = safeHref(item.url);
+            const date = formatMonth(item.publishedOn);
+            return (
+              <div key={item.id}>
+                <p className="font-medium">
+                  {href ? <a className="underline" href={href}>{item.title}</a> : item.title}
+                </p>
+                <p className="text-sm text-neutral-500">
+                  {[item.venue, date].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+            );
+          })}
+        </Section>
+      ) : null}
+
+      {on.has("AWARDS") && data.awards.length > 0 ? (
+        <Section title="Awards">
+          {data.awards.map((item) => {
+            const date = formatMonth(item.awardedOn);
+            return (
+              <p key={item.id}>
+                {item.title}
+                {item.issuer ? ` · ${item.issuer}` : ""}
+                {date ? ` · ${date}` : ""}
               </p>
             );
           })}

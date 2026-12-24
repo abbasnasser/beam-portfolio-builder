@@ -5,5 +5,5 @@ export const minimalManifest = {
   version: "1.0.0",
   tier: "FREE",
   supportedLanguages: ["EN"],
-  supportedSections: ["ABOUT", "EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CERTIFICATIONS"],
+  supportedSections: ["ABOUT", "EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CERTIFICATIONS", "SERVICES", "TESTIMONIALS", "PUBLICATIONS", "AWARDS", "CONTACT"],
 } as const;
