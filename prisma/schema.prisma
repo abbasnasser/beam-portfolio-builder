@@ -95,6 +95,7 @@ model Portfolio {
   blogPosts         BlogPost[]
   qrLink            QrLink?
   cvSettings        CvSettings?
+  customDomains     CustomDomain[]
 
   @@index([ownerId])
 }
@@ -434,4 +435,17 @@ model CvSettings {
   portfolio    Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
   sectionOrder Json
   updatedAt    DateTime  @updatedAt
+}
+
+// Owner-added hostnames. Served only after the owner proves control with a DNS TXT record.
+model CustomDomain {
+  id               String    @id @default(cuid())
+  portfolioId      String
+  portfolio        Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  hostname         String    @unique
+  verificationToken String
+  verifiedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([portfolioId])
 }
