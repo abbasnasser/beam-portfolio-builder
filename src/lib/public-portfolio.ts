@@ -37,3 +37,19 @@ export async function isPubliclyVisible(username: string): Promise<boolean> {
   if (portfolio.owner.expiresAt && portfolio.owner.expiresAt.getTime() <= Date.now()) return false;
   return true;
 }
+
+// Proxy check for /p/[username]/blog routes. Reads the live snapshot, so the
+// answer matches what the page would render. With no slug it checks the index.
+export async function isBlogRoutePubliclyAvailable(username: string, slug: string | null): Promise<boolean> {
+  if (!(await isPubliclyVisible(username))) return false;
+  const portfolio = await prisma.portfolio.findUnique({
+    where: { username },
+    select: { activePublication: { select: { snapshot: true } } },
+  });
+  const snapshot = portfolio?.activePublication?.snapshot as
+    | { blogEnabled?: boolean; blogPosts?: { slug: string }[] }
+    | undefined;
+  if (!snapshot || snapshot.blogEnabled !== true) return false;
+  if (slug === null) return true;
+  return (snapshot.blogPosts ?? []).some((post) => post.slug === slug);
+}
