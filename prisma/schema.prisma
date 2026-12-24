@@ -1,7 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// Beam Portfolio Builder data model.
+// Content is owned by a portfolio; every query must be scoped to the owner.
+// Each portfolio has one language (EN or AR), so content tables have no translation rows.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +9,314 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Language {
+  EN
+  AR
+}
+
+enum PortfolioStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum SectionType {
+  HERO
+  ABOUT
+  SKILLS
+  PROJECTS
+  EXPERIENCE
+  EDUCATION
+  CERTIFICATIONS
+  SERVICES
+  TESTIMONIALS
+  PUBLICATIONS
+  AWARDS
+  CONTACT
+  BLOG
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id              String        @id @default(cuid())
+  email           String        @unique
+  passwordHash    String?
+  status          AccountStatus @default(ACTIVE)
+  isPlatformAdmin Boolean       @default(false)
+  // Expiry is optional; an expired account is treated like a suspended one.
+  expiresAt       DateTime?
+  // Incremented on suspension, password reset, and expiry to end existing sessions.
+  sessionVersion  Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  portfolios Portfolio[]
+}
+
+model Portfolio {
+  id                  String                @id @default(cuid())
+  ownerId             String
+  owner               User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  username            String                @unique
+  language            Language              @default(EN)
+  status              PortfolioStatus       @default(DRAFT)
+  templateId          String?
+  // Bumped on every draft edit; publishing copies it into publishedRevision.
+  draftRevision       Int                   @default(0)
+  publishedRevision   Int                   @default(0)
+  activePublicationId String?               @unique
+  activePublication   PortfolioPublication? @relation("ActivePublication", fields: [activePublicationId], references: [id], onDelete: SetNull)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  sections        PortfolioSection[]
+  profile         Profile?
+  spokenLanguages SpokenLanguage[]
+  experiences     Experience[]
+  educations      Education[]
+  skills          Skill[]
+  projects        Project[]
+  certifications  Certification[]
+  services        Service[]
+  testimonials    Testimonial[]
+  publications    Publication[]
+  awards          Award[]
+  socialLinks     SocialLink[]
+  snapshots       PortfolioPublication[] @relation("PortfolioPublications")
+
+  @@index([ownerId])
+}
+
+// Which sections the site shows. Section order is fixed by the template.
+model PortfolioSection {
+  id           String      @id @default(cuid())
+  portfolioId  String
+  portfolio    Portfolio   @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  type         SectionType
+  enabled      Boolean     @default(true)
+  // Optional cap on how many records show (for example, 3 of 5 projects).
+  displayLimit Int?
+  title        String?
+
+  @@unique([portfolioId, type])
+}
+
+model Profile {
+  id                String    @id @default(cuid())
+  portfolioId       String    @unique
+  portfolio         Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  fullName          String
+  headline          String
+  bio               String    @db.Text
+  location          String?
+  email             String?
+  phone             String?
+  // Contact details are hidden on the public site until the owner turns them on.
+  showEmail         Boolean   @default(false)
+  showPhone         Boolean   @default(false)
+  avatarKey         String?
+  backgroundKey     String?
+  primaryCtaLabel   String?
+  primaryCtaUrl     String?
+  secondaryCtaLabel String?
+  secondaryCtaUrl   String?
+  updatedAt         DateTime  @updatedAt
+}
+
+model SpokenLanguage {
+  id          String    @id @default(cuid())
+  portfolioId String
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  name        String
+  proficiency String?
+  sortOrder   Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model Experience {
+  id             String    @id @default(cuid())
+  portfolioId    String
+  portfolio      Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  jobTitle       String
+  company        String
+  employmentType String?
+  location       String?
+  startDate      DateTime
+  endDate        DateTime?
+  current        Boolean   @default(false)
+  description    String?   @db.Text
+  achievements   String?   @db.Text
+  logoKey        String?
+  sortOrder      Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model Education {
+  id           String    @id @default(cuid())
+  portfolioId  String
+  portfolio    Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  institution  String
+  degree       String
+  fieldOfStudy String?
+  startDate    DateTime?
+  endDate      DateTime?
+  description  String?   @db.Text
+  sortOrder    Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model Skill {
+  id          String              @id @default(cuid())
+  portfolioId String
+  portfolio   Portfolio           @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  name        String
+  // Group label such as Frontend, Backend, or Design.
+  group       String
+  sortOrder   Int                 @default(0)
+  projects    ProjectTechnology[]
+
+  @@index([portfolioId, group, sortOrder])
+}
+
+model Project {
+  id           String              @id @default(cuid())
+  portfolioId  String
+  portfolio    Portfolio           @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  title        String
+  summary      String
+  description  String?             @db.Text
+  thumbnailKey String?
+  projectUrl   String?
+  repoUrl      String?
+  demoUrl      String?
+  featured     Boolean             @default(false)
+  sortOrder    Int                 @default(0)
+  images       ProjectImage[]
+  technologies ProjectTechnology[]
+
+  @@index([portfolioId, featured, sortOrder])
+}
+
+model ProjectImage {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  key       String
+  alt       String?
+  sortOrder Int     @default(0)
+
+  @@index([projectId, sortOrder])
+}
+
+model ProjectTechnology {
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  skillId   String
+  skill     Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, skillId])
+}
+
+model Certification {
+  id              String    @id @default(cuid())
+  portfolioId     String
+  portfolio       Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  name            String
+  issuer          String
+  issueDate       DateTime?
+  credentialId    String?
+  verificationUrl String?
+  fileKey         String?
+  sortOrder       Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model Service {
+  id            String    @id @default(cuid())
+  portfolioId   String
+  portfolio     Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?   @db.Text
+  iconKey       String?
+  // Free text, so currency and "from" wording stay with the owner.
+  startingPrice String?
+  ctaLabel      String?
+  ctaUrl        String?
+  sortOrder     Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model Testimonial {
+  id          String    @id @default(cuid())
+  portfolioId String
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  clientName  String
+  clientRole  String?
+  company     String?
+  quote       String    @db.Text
+  photoKey    String?
+  sortOrder   Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model Publication {
+  id          String    @id @default(cuid())
+  portfolioId String
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  title       String
+  venue       String?
+  publishedOn DateTime?
+  url         String?
+  sortOrder   Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model Award {
+  id          String    @id @default(cuid())
+  portfolioId String
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  title       String
+  issuer      String?
+  awardedOn   DateTime?
+  sortOrder   Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+model SocialLink {
+  id          String    @id @default(cuid())
+  portfolioId String
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  platform    String
+  url         String
+  sortOrder   Int       @default(0)
+
+  @@index([portfolioId, sortOrder])
+}
+
+// A frozen copy of the portfolio's public content, written on each publish.
+model PortfolioPublication {
+  id          String     @id @default(cuid())
+  portfolioId String
+  portfolio   Portfolio  @relation("PortfolioPublications", fields: [portfolioId], references: [id], onDelete: Cascade)
+  version     Int
+  snapshot    Json
+  publishedAt DateTime   @default(now())
+  publishedBy String
+  activeFor   Portfolio? @relation("ActivePublication")
+
+  @@unique([portfolioId, version])
 }
