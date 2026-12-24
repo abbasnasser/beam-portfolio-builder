@@ -30,6 +30,7 @@ export default async function PortfolioOverviewPage({ params }: { params: Promis
           <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/qr`}>QR code</Link>
           <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/cv`}>CV</Link>
           <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/domain`}>Domain</Link>
+          <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/template`}>Template</Link>
         </div>
       </div>
 

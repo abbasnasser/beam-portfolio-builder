@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { getPublicPortfolio } from "@/lib/public-portfolio";
 import { toPublicData } from "@/lib/public-data";
-import { MinimalSite } from "@/templates/minimal/site";
+import { resolveTemplateForRender } from "@/lib/template-access";
+import { prisma } from "@/lib/db";
 
 export const instant = false;
 
@@ -16,7 +17,11 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
   const data = toPublicData(username, snapshot);
   if (!data) notFound();
 
+  // Template is taken from the snapshot, then checked against entitlements at render time.
+  const owner = await prisma.portfolio.findUnique({ where: { username }, select: { id: true } });
+  const template = await resolveTemplateForRender(owner?.id ?? "", typeof snapshot.templateId === "string" ? snapshot.templateId : null);
+
   const base = (await headers()).get("x-beam-public-base") ?? `/p/${username}`;
-  // Only the MVP template exists so far. Templates are chosen per portfolio in a later step.
-  return <MinimalSite data={data} base={base} />;
+  const Site = template.Component;
+  return <Site data={data} base={base} />;
 }
