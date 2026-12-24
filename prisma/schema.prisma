@@ -58,6 +58,7 @@ model User {
 
   portfolios   Portfolio[]
   inviteTokens InviteToken[]
+  entitlements Entitlement[]
 }
 
 model Portfolio {
@@ -361,6 +362,38 @@ model InviteToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// Plan codes. Limits for each code live in src/lib/plans.ts, not in the database.
+enum PlanCode {
+  FREE
+  PRO
+  BUSINESS
+}
+
+// Where a grant came from. Payments are not wired up yet, so admins grant by hand.
+enum EntitlementSource {
+  ADMIN_GRANT
+}
+
+// A plan granted to one account. Rule for the current plan (src/lib/plans.ts, currentPlanFrom):
+// the newest grant that is not revoked, has started, and has not expired decides the plan;
+// when there is none, the plan is FREE. Rows are never deleted, so history stays in the table.
+model Entitlement {
+  id         String            @id @default(cuid())
+  userId     String
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       PlanCode
+  source     EntitlementSource @default(ADMIN_GRANT)
+  startsAt   DateTime          @default(now())
+  // Null means the grant does not expire.
+  expiresAt  DateTime?
+  // The admin who made the grant (User.id).
+  createdBy  String
+  revokedAt  DateTime?
+  createdAt  DateTime          @default(now())
+
+  @@index([userId, revokedAt, createdAt])
 }
 
 // Append-only record of sensitive admin actions.

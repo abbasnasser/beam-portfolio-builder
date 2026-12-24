@@ -10,7 +10,7 @@ import { findTemplate } from "@/templates/registry";
 export async function setTemplate(portfolioId: string, templateId: string) {
   const { user, portfolio } = await requireOwnedPortfolio(portfolioId);
   if (!findTemplate(templateId)) return;
-  if (!(await canUseTemplate(portfolio.id, templateId))) return;
+  if (!(await canUseTemplate(portfolio.ownerId, templateId))) return;
   if (portfolio.templateId === templateId) return;
 
   // Choosing a template is a draft change. It goes live on the next publish.
