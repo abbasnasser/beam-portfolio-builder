@@ -56,7 +56,8 @@ model User {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  portfolios Portfolio[]
+  portfolios   Portfolio[]
+  inviteTokens InviteToken[]
 }
 
 model Portfolio {
@@ -75,20 +76,21 @@ model Portfolio {
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
-  sections        PortfolioSection[]
-  profile         Profile?
-  spokenLanguages SpokenLanguage[]
-  experiences     Experience[]
-  educations      Education[]
-  skills          Skill[]
-  projects        Project[]
-  certifications  Certification[]
-  services        Service[]
-  testimonials    Testimonial[]
-  publications    Publication[]
-  awards          Award[]
-  socialLinks     SocialLink[]
-  snapshots       PortfolioPublication[] @relation("PortfolioPublications")
+  sections          PortfolioSection[]
+  profile           Profile?
+  spokenLanguages   SpokenLanguage[]
+  experiences       Experience[]
+  educations        Education[]
+  skills            Skill[]
+  projects          Project[]
+  certifications    Certification[]
+  services          Service[]
+  testimonials      Testimonial[]
+  publications      Publication[]
+  awards            Award[]
+  socialLinks       SocialLink[]
+  snapshots         PortfolioPublication[] @relation("PortfolioPublications")
+  portfolioFeatures PortfolioFeature[]
 
   @@index([ownerId])
 }
@@ -319,4 +321,53 @@ model PortfolioPublication {
   activeFor   Portfolio? @relation("ActivePublication")
 
   @@unique([portfolioId, version])
+}
+
+enum Feature {
+  BLOG
+  CV_GENERATOR
+  QR_CODE
+  CUSTOM_DOMAIN
+  SERVICES
+  TESTIMONIALS
+  PUBLICATIONS
+  AWARDS
+}
+
+// Admin-controlled switches per portfolio. Checked on the server, not only in the UI.
+model PortfolioFeature {
+  portfolioId String
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  feature     Feature
+  enabled     Boolean   @default(false)
+  updatedAt   DateTime  @updatedAt
+
+  @@id([portfolioId, feature])
+}
+
+// One-time links for account setup and password resets. Only a hash is stored.
+model InviteToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Append-only record of sensitive admin actions.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
 }
