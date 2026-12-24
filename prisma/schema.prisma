@@ -94,6 +94,7 @@ model Portfolio {
   blogCategories    BlogCategory[]
   blogPosts         BlogPost[]
   qrLink            QrLink?
+  cvSettings        CvSettings?
 
   @@index([ownerId])
 }
@@ -424,4 +425,13 @@ model QrLink {
   portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
   scans       Int       @default(0)
   createdAt   DateTime  @default(now())
+}
+
+// CV-only section order. The website's section order is fixed by the template.
+model CvSettings {
+  id           String    @id @default(cuid())
+  portfolioId  String    @unique
+  portfolio    Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  sectionOrder Json
+  updatedAt    DateTime  @updatedAt
 }
