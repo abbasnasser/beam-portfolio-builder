@@ -5,6 +5,7 @@ import { LinkForm } from "@/components/admin/link-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { requirePlatformAdmin } from "@/lib/admin";
 
 export const instant = false;
 
@@ -13,6 +14,7 @@ export default async function UsersPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
+  await requirePlatformAdmin();
   const { q } = await searchParams;
   const term = q?.trim();
   const users = await prisma.user.findMany({

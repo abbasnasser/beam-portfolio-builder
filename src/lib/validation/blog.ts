@@ -17,7 +17,7 @@ export const blogPostInput = z.object({
     .string()
     .trim()
     .max(80)
-    .regex(SLUG_PATTERN, "Use lowercase letters, numbers and hyphens only.")
+    .refine((value) => value === "" || SLUG_PATTERN.test(value), "Use lowercase letters, numbers and hyphens only.")
     .optional()
     .transform((value) => (value ? value : undefined)),
   excerpt: z

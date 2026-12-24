@@ -19,7 +19,7 @@ export async function addContent(kind: string, portfolioId: string, _previous: C
     return { error: parsed.error.issues[0]?.message ?? "Check the highlighted fields." };
   }
 
-  const sortOrder = await countItems(kind, portfolio.id);
+  const sortOrder = await nextSortOrder(kind, portfolio.id);
   const created = await createItem(kind, portfolio.id, sortOrder, parsed.data as Record<string, unknown>);
 
   await prisma.portfolio.update({ where: { id: portfolio.id }, data: { draftRevision: { increment: 1 } } });
@@ -46,14 +46,20 @@ export async function removeContent(kind: string, portfolioId: string, itemId: s
 }
 
 // Per-kind data access. Every query is scoped to the portfolio.
-async function countItems(kind: ContentKind, portfolioId: string): Promise<number> {
-  switch (kind) {
-    case "experience": return prisma.experience.count({ where: { portfolioId } });
-    case "education": return prisma.education.count({ where: { portfolioId } });
-    case "skills": return prisma.skill.count({ where: { portfolioId } });
-    case "projects": return prisma.project.count({ where: { portfolioId } });
-    case "certifications": return prisma.certification.count({ where: { portfolioId } });
-  }
+// The next position is one past the highest existing sortOrder. A count would
+// reuse a position after a removal and leave two items tied.
+async function nextSortOrder(kind: ContentKind, portfolioId: string): Promise<number> {
+  const where = { portfolioId };
+  const aggregated = await (() => {
+    switch (kind) {
+      case "experience": return prisma.experience.aggregate({ where, _max: { sortOrder: true } });
+      case "education": return prisma.education.aggregate({ where, _max: { sortOrder: true } });
+      case "skills": return prisma.skill.aggregate({ where, _max: { sortOrder: true } });
+      case "projects": return prisma.project.aggregate({ where, _max: { sortOrder: true } });
+      case "certifications": return prisma.certification.aggregate({ where, _max: { sortOrder: true } });
+    }
+  })();
+  return (aggregated._max.sortOrder ?? -1) + 1;
 }
 
 async function createItem(kind: ContentKind, portfolioId: string, sortOrder: number, values: Record<string, unknown>) {

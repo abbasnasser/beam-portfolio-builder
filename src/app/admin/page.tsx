@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/db";
+import { requirePlatformAdmin } from "@/lib/admin";
 
 export const instant = false;
 
 export default async function AdminOverview() {
+  await requirePlatformAdmin();
   const [users, suspended, portfolios, published] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { status: "SUSPENDED" } }),

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { setPortfolioFeature, type FeatureName } from "@/lib/actions/admin-portfolios";
 import { Button } from "@/components/ui/button";
+import { requirePlatformAdmin } from "@/lib/admin";
 
 export const instant = false;
 
@@ -17,6 +18,7 @@ const FEATURE_LABELS: Record<FeatureName, string> = {
 };
 
 export default async function PortfolioDetailPage({ params }: { params: Promise<{ portfolioId: string }> }) {
+  await requirePlatformAdmin();
   const { portfolioId } = await params;
   const portfolio = await prisma.portfolio.findUnique({
     where: { id: portfolioId },
