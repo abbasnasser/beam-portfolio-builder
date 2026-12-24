@@ -93,6 +93,7 @@ model Portfolio {
   portfolioFeatures PortfolioFeature[]
   blogCategories    BlogCategory[]
   blogPosts         BlogPost[]
+  qrLink            QrLink?
 
   @@index([ownerId])
 }
@@ -414,4 +415,13 @@ model BlogPostCategory {
   category   BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@id([postId, categoryId])
+}
+
+// Printed QR codes point at /q/{id}, so they keep working if the public domain changes.
+model QrLink {
+  id          String    @id @default(cuid())
+  portfolioId String    @unique
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  scans       Int       @default(0)
+  createdAt   DateTime  @default(now())
 }

@@ -24,7 +24,11 @@ export default async function PortfolioOverviewPage({ params }: { params: Promis
     <div className="space-y-10">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{portfolio.username}</h1>
-        <Link className="text-sm underline" href={`/dashboard/portfolios/${portfolio.id}/profile`}>Edit profile</Link>
+        <div className="flex gap-4 text-sm">
+          <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/profile`}>Edit profile</Link>
+          <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/blog`}>Blog</Link>
+          <Link className="underline" href={`/dashboard/portfolios/${portfolio.id}/qr`}>QR code</Link>
+        </div>
       </div>
 
       <section className="space-y-3">
