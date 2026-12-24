@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 import { getPublicPortfolio } from "@/lib/public-portfolio";
+import { toPublicData } from "@/lib/public-data";
+import { MinimalSite } from "@/templates/minimal/site";
 
 export const instant = false;
 
@@ -10,15 +13,10 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
   const snapshot = await getPublicPortfolio(username);
   if (!snapshot) notFound();
 
-  const profile = snapshot.profile as { fullName: string; headline: string; bio: string } | null;
-  if (!profile) notFound();
+  const data = toPublicData(username, snapshot);
+  if (!data) notFound();
 
-  // Text is rendered as plain text only. No raw HTML is ever injected.
-  return (
-    <main className="mx-auto max-w-2xl space-y-4 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">{profile.fullName}</h1>
-      <p className="text-lg text-neutral-600">{profile.headline}</p>
-      <p className="whitespace-pre-line">{profile.bio}</p>
-    </main>
-  );
+  const base = (await headers()).get("x-beam-public-base") ?? `/p/${username}`;
+  // Only the MVP template exists so far. Templates are chosen per portfolio in a later step.
+  return <MinimalSite data={data} base={base} />;
 }
