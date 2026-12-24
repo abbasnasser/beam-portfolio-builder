@@ -20,3 +20,20 @@ export async function getPublicPortfolio(username: string) {
 
   return portfolio.activePublication.snapshot as Record<string, unknown>;
 }
+
+// Cheap existence check for Proxy, which must answer 404 before the page streams.
+// Uses the same visibility rules as getPublicPortfolio.
+export async function isPubliclyVisible(username: string): Promise<boolean> {
+  const portfolio = await prisma.portfolio.findUnique({
+    where: { username },
+    select: {
+      status: true,
+      activePublicationId: true,
+      owner: { select: { status: true, expiresAt: true } },
+    },
+  });
+  if (!portfolio || portfolio.status !== "PUBLISHED" || !portfolio.activePublicationId) return false;
+  if (portfolio.owner.status !== "ACTIVE") return false;
+  if (portfolio.owner.expiresAt && portfolio.owner.expiresAt.getTime() <= Date.now()) return false;
+  return true;
+}
