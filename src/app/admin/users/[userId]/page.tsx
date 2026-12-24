@@ -6,10 +6,12 @@ import { LinkForm } from "@/components/admin/link-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { requirePlatformAdmin } from "@/lib/admin";
 
 export const instant = false;
 
 export default async function UserDetailPage({ params }: { params: Promise<{ userId: string }> }) {
+  await requirePlatformAdmin();
   const { userId } = await params;
   const user = await prisma.user.findUnique({
     where: { id: userId },

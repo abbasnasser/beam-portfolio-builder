@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { requirePlatformAdmin } from "@/lib/admin";
 
 export const instant = false;
 
 export default async function PortfoliosPage() {
+  await requirePlatformAdmin();
   const portfolios = await prisma.portfolio.findMany({
     orderBy: { createdAt: "desc" },
     take: 100,

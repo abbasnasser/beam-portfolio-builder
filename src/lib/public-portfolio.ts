@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { isFeatureEnabled } from "@/lib/features";
 
 // Reads only the live snapshot. Drafts are never served publicly. A portfolio
 // is visible only when it's published and its owner's account is still active.
@@ -44,8 +45,11 @@ export async function isBlogRoutePubliclyAvailable(username: string, slug: strin
   if (!(await isPubliclyVisible(username))) return false;
   const portfolio = await prisma.portfolio.findUnique({
     where: { username },
-    select: { activePublication: { select: { snapshot: true } } },
+    select: { id: true, activePublication: { select: { snapshot: true } } },
   });
+  if (!portfolio) return false;
+  // An admin can turn BLOG off after publishing. The live flag must win over the snapshot.
+  if (!(await isFeatureEnabled(portfolio.id, "BLOG"))) return false;
   const snapshot = portfolio?.activePublication?.snapshot as
     | { blogEnabled?: boolean; blogPosts?: { slug: string }[] }
     | undefined;
